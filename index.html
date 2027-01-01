@@ -18,6 +18,7 @@ button, input { font:inherit; color:inherit; }
 button { background:transparent; border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; white-space:nowrap; }
 button:hover { border-color:var(--accent); }
 button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+#open { color:var(--accent); padding:8px 4px; white-space:nowrap; }
 .primary { background:var(--accent); border-color:var(--accent); color:#221704; font-weight:700; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 form { display:flex; gap:10px; }
@@ -70,6 +71,8 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
         <button id="next">下一首</button>
         <button id="shuffle" aria-pressed="false">隨機</button>
         <button id="repeat"></button>
+        <button id="awake" aria-pressed="false">螢幕不鎖定</button>
+        <a id="open" target="_blank" rel="noopener" hidden>用 YouTube 開啟</a>
         <label id="volBox">音量<input id="vol" type="range" min="0" max="100"></label>
       </div>
     </section>
@@ -84,7 +87,8 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'musicbox';
-const state = { songs: [], current: null, shuffle: false, repeat: 'all', volume: 70 };
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const state = { awake: IOS, songs: [], current: null, shuffle: false, repeat: 'all', volume: 70 };
 try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 
@@ -167,6 +171,8 @@ function render() {
 function showNow() {
   const s = state.songs[index()];
   $('title').textContent = s ? s.title || s.id : '尚未播放';
+  $('open').hidden = !s;
+  if (s) $('open').href = 'https://www.youtube.com/watch?v=' + s.id;
   for (const li of $('list').children) li.classList.toggle('on', li.dataset.id === state.current);
 }
 
@@ -233,7 +239,37 @@ function onError(e) {
   say(`「${s ? s.title || s.id : ''}」無法播放：${why}${go ? '，已跳下一首' : ''}`, true);
   if (go) next(true);
 }
+// ---- 減少 iPhone 上的中斷 ----
+// 播放時保持螢幕亮著，避免自動鎖定使音樂停止
+let lock = null, locking = false, playing = false;
+async function syncLock() {
+  if (locking || !navigator.wakeLock) return;
+  const want = () => state.awake && playing && !document.hidden;
+  locking = true;
+  try {
+    if (want() && !lock) {
+      const l = lock = await navigator.wakeLock.request('screen');
+      l.addEventListener('release', () => { if (lock === l) lock = null; });
+    }
+    if (!want() && lock) { const l = lock; lock = null; await l.release(); }
+  } catch { lock = null; }
+  locking = false;
+}
+// 離開網頁時若被系統暫停，回來就接著播；離開後才自己按的暫停不算
+let hiddenAt = 0, resume = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); resume = playing; }
+  else {
+    if (resume && ready && loaded && player.getPlayerState() === 2) player.playVideo();
+    resume = false;
+  }
+  syncLock();
+});
+
 function onState(e) {
+  playing = e.data === 1 || e.data === 3;
+  if (e.data === 2 && document.hidden && Date.now() - hiddenAt > 3000) resume = false;
+  syncLock();
   $('play').textContent = e.data === 1 || e.data === 3 ? '暫停' : '播放';
   if (e.data === 1) {
     errors = 0; loaded = true;
@@ -317,7 +353,10 @@ $('clear').onclick = () => {
 };
 $('shuffle').onclick = () => { state.shuffle = !state.shuffle; save(); modes(); };
 $('repeat').onclick = () => { state.repeat = { all: 'one', one: 'off', off: 'all' }[state.repeat]; save(); modes(); };
+$('awake').onclick = () => { state.awake = !state.awake; save(); modes(); syncLock(); };
+$('awake').hidden = !navigator.wakeLock;
 function modes() {
+  $('awake').setAttribute('aria-pressed', state.awake);
   $('shuffle').setAttribute('aria-pressed', state.shuffle);
   $('repeat').textContent = { all: '循環：全部', one: '循環：單曲', off: '循環：關' }[state.repeat];
 }
@@ -336,7 +375,7 @@ document.addEventListener('keydown', e => {
 });
 
 // iOS 不允許網頁調整音量，請用機身按鍵
-if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('volBox').hidden = true;
+if (IOS) $('volBox').hidden = true;
 
 modes(); render(); fetchTitles();
 if (location.protocol === 'file:') say('請從網站網址開啟。直接點 index.html 檔案時，YouTube 會拒絕播放。', true);
