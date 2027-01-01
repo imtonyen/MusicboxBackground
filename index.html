@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>音樂盒</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+<style>
+:root { --bg:#14201d; --panel:#1c2c28; --line:#314741; --text:#edf3ef; --dim:#9db3ab; --accent:#f0b35a; --bad:#f08a78; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif; }
+main { max-width:1100px; margin:auto; padding:24px 20px 48px; }
+h1 { font-size:24px; margin:0 0 16px; }
+h2 { font-size:17px; margin:0; }
+button, input { font:inherit; color:inherit; }
+button { background:transparent; border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; white-space:nowrap; }
+button:hover { border-color:var(--accent); }
+button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+.primary { background:var(--accent); border-color:var(--accent); color:#221704; font-weight:700; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+form { display:flex; gap:10px; }
+form input { flex:1; min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
+form input::placeholder { color:var(--dim); }
+#msg { min-height:24px; margin:8px 0 12px; color:var(--dim); font-size:14px; }
+#msg.bad { color:var(--bad); }
+.cols { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:28px; align-items:start; }
+.video { aspect-ratio:16/9; min-height:200px; width:100%; background:#000; border-radius:12px; overflow:hidden; }
+.video iframe { width:100%; height:100%; display:block; border:0; }
+#title { font-size:19px; font-weight:700; margin:14px 0 8px; overflow-wrap:anywhere; }
+.time { display:flex; gap:10px; align-items:center; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
+input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
+.ctl { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+.ctl label { display:flex; align-items:center; gap:8px; flex:1 1 150px; font-size:14px; color:var(--dim); }
+.qhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.qhead button { font-size:14px; padding:4px 10px; }
+#list { list-style:none; margin:0; padding:0; max-height:65vh; overflow:auto; border-top:1px solid var(--line); }
+#list li { display:flex; align-items:center; border-bottom:1px solid var(--line); }
+#list button { border:0; border-radius:4px; }
+#list button:focus-visible { outline-offset:-2px; }
+#list .song { flex:1; min-width:0; display:flex; gap:12px; align-items:center; text-align:left; padding:8px 4px; white-space:normal; }
+#list img { width:64px; height:36px; object-fit:cover; border-radius:4px; flex:none; background:#000; }
+#list .song span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:15px; line-height:1.35; overflow-wrap:anywhere; }
+#list li.on { background:var(--panel); }
+#list li.on span { color:var(--accent); font-weight:700; }
+#list .del { color:var(--dim); padding:8px 12px; }
+#list .del:hover { color:var(--bad); }
+#empty { color:var(--dim); padding:20px 0; }
+#importBox { position:absolute; left:-9999px; width:200px; height:200px; }
+@media (max-width:760px) { .cols { grid-template-columns:minmax(0,1fr); } #list { max-height:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>音樂盒</h1>
+  <form id="add">
+    <input id="url" aria-label="YouTube 網址" placeholder="貼上 YouTube 影片或播放清單網址" autocomplete="off">
+    <button class="primary">加入</button>
+  </form>
+  <div id="msg" role="status"></div>
+  <div class="cols">
+    <section>
+      <div class="video"><div id="player"></div></div>
+      <div id="title">尚未播放</div>
+      <div class="time"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="播放進度"><span id="dur">0:00</span></div>
+      <div class="ctl">
+        <button id="prev">上一首</button>
+        <button id="play" class="primary">播放</button>
+        <button id="next">下一首</button>
+        <button id="shuffle" aria-pressed="false">隨機</button>
+        <button id="repeat"></button>
+        <label id="volBox">音量<input id="vol" type="range" min="0" max="100"></label>
+      </div>
+    </section>
+    <section>
+      <div class="qhead"><h2 id="count"></h2><button id="clear">清空</button></div>
+      <ul id="list"></ul>
+      <div id="empty">清單是空的。貼上網址就會開始播放。</div>
+    </section>
+  </div>
+</main>
+<div id="importBox" aria-hidden="true"></div>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'musicbox';
+const state = { songs: [], current: null, shuffle: false, repeat: 'all', volume: 70 };
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+
+let player, ready = false, loaded = false, seeking = false, errors = 0, pending = null, history = [];
+const index = () => state.songs.findIndex(s => s.id === state.current);
+
+function say(text, bad = false) { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; }
+const fmt = t => {
+  t = Math.floor(t || 0);
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+
+// ---- 網址解析 ----
+function parse(text) {
+  text = text.trim();
+  if (/^[\w-]{11}$/.test(text)) return { video: text };
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text); } catch { return {}; }
+  const host = u.hostname.toLowerCase();
+  let video;
+  if (host === 'youtu.be') video = u.pathname.split('/')[1];
+  else if (/(^|\.)youtube(-nocookie)?\.com$/.test(host))
+    video = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/]+)/) || [])[1];
+  else return {};
+  const list = u.searchParams.get('list');
+  return { video: /^[\w-]{11}$/.test(video || '') ? video : null, list: /^[\w-]+$/.test(list || '') ? list : null };
+}
+
+// ---- 清單 ----
+function addSongs(ids) {
+  const have = new Set(state.songs.map(s => s.id));
+  const fresh = [...new Set(ids)].filter(id => !have.has(id));
+  state.songs.push(...fresh.map(id => ({ id, title: '' })));
+  save(); render(); fetchTitles();
+  return fresh.length;
+}
+
+let fetching = false;
+const tried = new Set();
+async function fetchTitles() {
+  if (fetching) return;
+  fetching = true;
+  let song;
+  while ((song = state.songs.find(s => !s.title && !tried.has(s.id)))) {
+    tried.add(song.id);
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' +
+        encodeURIComponent('https://www.youtube.com/watch?v=' + song.id));
+      if (r.ok) setTitle(song.id, (await r.json()).title);
+    } catch {}
+  }
+  fetching = false;
+}
+function setTitle(id, title) {
+  const s = state.songs.find(s => s.id === id);
+  if (!s || !title || s.title === title) return;
+  s.title = title; save();
+  const el = document.querySelector(`#list li[data-id="${id}"] .song span`);
+  if (el) el.textContent = title;
+  showNow();
+}
+
+function render() {
+  $('list').replaceChildren(...state.songs.map(s => {
+    const li = document.createElement('li'); li.dataset.id = s.id;
+    const b = document.createElement('button'); b.className = 'song';
+    const img = new Image(); img.loading = 'lazy'; img.alt = ''; img.src = `https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`;
+    const t = document.createElement('span'); t.textContent = s.title || s.id;
+    b.append(img, t); b.onclick = () => { errors = 0; playId(s.id); };
+    const d = document.createElement('button'); d.className = 'del'; d.textContent = '移除';
+    d.onclick = () => remove(s.id);
+    li.append(b, d); return li;
+  }));
+  $('empty').hidden = state.songs.length > 0;
+  $('clear').hidden = !state.songs.length;
+  $('count').textContent = `播放清單（${state.songs.length}）`;
+  showNow();
+}
+function showNow() {
+  const s = state.songs[index()];
+  $('title').textContent = s ? s.title || s.id : '尚未播放';
+  for (const li of $('list').children) li.classList.toggle('on', li.dataset.id === state.current);
+}
+
+function remove(id) {
+  const i = state.songs.findIndex(s => s.id === id), wasCurrent = id === state.current;
+  const wasPlaying = ready && player.getPlayerState() === 1;
+  state.songs.splice(i, 1);
+  history = history.filter(h => h !== id);
+  if (wasCurrent) {
+    const n = state.songs[i] || state.songs[0];
+    state.current = n ? n.id : null;
+    if (n && wasPlaying) playId(n.id, false);
+    else if (ready) { player.stopVideo(); loaded = false; }
+  }
+  save(); render();
+}
+
+// ---- 播放 ----
+const TAP = 'Safari 擋下了自動播放，請直接點一下影片畫面。';
+let blockTimer;
+function playId(id, remember = true) {
+  if (remember && state.current && state.current !== id) history.push(state.current);
+  state.current = id; save(); showNow();
+  if (!ready) { pending = id; return; }
+  loaded = true;
+  player.loadVideoById(id);
+  // Safari 可能擋下由程式觸發的播放，這時要使用者親自點影片
+  clearTimeout(blockTimer);
+  blockTimer = setTimeout(() => {
+    if (state.current === id && [-1, 5].includes(player.getPlayerState())) say(TAP);
+  }, 3000);
+}
+function next(auto = false) {
+  const n = state.songs.length, i = index();
+  if (!n) return;
+  if (auto && state.repeat === 'one' && i >= 0) return playId(state.current);
+  if (state.shuffle && n > 1) {
+    const others = state.songs.filter(s => s.id !== state.current);
+    return playId(others[Math.floor(Math.random() * others.length)].id);
+  }
+  if (auto && state.repeat === 'off' && i === n - 1) return;
+  playId(state.songs[(i + 1) % n].id);
+}
+function prev() {
+  if (!state.songs.length) return;
+  if (ready && loaded && player.getCurrentTime() > 5) return player.seekTo(0, true);
+  const h = history.pop();
+  if (h) return playId(h, false);
+  const n = state.songs.length;
+  playId(state.songs[(Math.max(index(), 0) - 1 + n) % n].id, false);
+}
+function toggle() {
+  if (!ready || !state.songs.length) return;
+  if (!loaded) return playId(state.current || state.songs[0].id);
+  player.getPlayerState() === 1 ? player.pauseVideo() : player.playVideo();
+}
+
+const WHY = { 100: '影片不存在或為私人影片', 101: '影片擁有者不允許在其他網站播放', 150: '影片擁有者不允許在其他網站播放', 153: '請從網站網址開啟，不要直接點 index.html 檔案' };
+function onError(e) {
+  const s = state.songs[index()];
+  const why = WHY[e.data] || `播放錯誤 ${e.data}`;
+  errors++;
+  const go = e.data !== 153 && state.repeat !== 'one' && errors < state.songs.length;
+  say(`「${s ? s.title || s.id : ''}」無法播放：${why}${go ? '，已跳下一首' : ''}`, true);
+  if (go) next(true);
+}
+function onState(e) {
+  $('play').textContent = e.data === 1 || e.data === 3 ? '暫停' : '播放';
+  if (e.data === 1) {
+    errors = 0; loaded = true;
+    if ($('msg').textContent === TAP) say('');
+    const d = player.getVideoData();
+    if (d) setTitle(d.video_id, d.title);
+  }
+  if (e.data === 0) next(true); // 由播放器事件觸發，分頁在背景時也會換歌
+}
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady() {
+        ready = true;
+        player.setVolume(state.volume);
+        if (pending) playId(pending, false);
+        else if (index() >= 0) { player.cueVideoById(state.current); loaded = true; }
+      },
+      onStateChange: onState, onError
+    }
+  });
+};
+
+// 用另一個不播放的播放器讀出播放清單內容，不打斷目前的歌
+function readPlaylist(list) {
+  return new Promise((resolve, reject) => {
+    if (!window.YT?.Player) return reject();
+    const box = document.createElement('div');
+    $('importBox').append(box);
+    let p, poll;
+    const done = ids => {
+      clearInterval(poll); clearTimeout(limit);
+      try { p.destroy(); } catch {}
+      $('importBox').replaceChildren();
+      ids?.length ? resolve(ids) : reject();
+    };
+    const limit = setTimeout(done, 12000);
+    p = new YT.Player(box, {
+      width: 200, height: 200, playerVars: { origin: location.origin },
+      events: { onReady() {
+        p.mute(); p.cuePlaylist({ listType: 'playlist', list });
+        poll = setInterval(() => { const ids = p.getPlaylist?.(); if (ids?.length) done(ids); }, 300);
+      } }
+    });
+  });
+}
+
+// ---- 介面 ----
+let importing = false;
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  if (importing) return;
+  const { video, list } = parse($('url').value);
+  if (!video && !list) return say('看不懂這個網址，請貼上 YouTube 影片或播放清單的連結。', true);
+  const idle = !ready || ![1, 3].includes(player.getPlayerState());
+  let ids = video ? [video] : [], failed = false;
+  if (list) {
+    importing = true;
+    say('正在讀取播放清單…');
+    try { ids = ids.concat(await readPlaylist(list)); } catch { failed = true; }
+    importing = false;
+  }
+  if (!ids.length) return say('讀不到這個播放清單，請確認它是公開或不公開列出，而不是私人清單。', true);
+  const n = addSongs(ids);
+  $('url').value = '';
+  if (failed) say('讀不到播放清單，只加入了這部影片。', true);
+  else say(n ? `已加入 ${n} 首` : '這些歌已經在清單裡了');
+  if (idle) { errors = 0; playId(ids[0]); }
+};
+$('play').onclick = toggle;
+$('next').onclick = () => { errors = 0; next(); };
+$('prev').onclick = () => { errors = 0; prev(); };
+$('clear').onclick = () => {
+  if (!confirm('確定要清空播放清單嗎？')) return;
+  state.songs = []; state.current = null; history = []; loaded = false;
+  if (ready) player.stopVideo();
+  save(); render();
+};
+$('shuffle').onclick = () => { state.shuffle = !state.shuffle; save(); modes(); };
+$('repeat').onclick = () => { state.repeat = { all: 'one', one: 'off', off: 'all' }[state.repeat]; save(); modes(); };
+function modes() {
+  $('shuffle').setAttribute('aria-pressed', state.shuffle);
+  $('repeat').textContent = { all: '循環：全部', one: '循環：單曲', off: '循環：關' }[state.repeat];
+}
+$('vol').value = state.volume;
+$('vol').oninput = e => { state.volume = +e.target.value; if (ready) { player.unMute(); player.setVolume(state.volume); } save(); };
+$('seek').oninput = e => { seeking = true; $('cur').textContent = fmt(+e.target.value); };
+$('seek').onchange = e => { if (ready && loaded) player.seekTo(+e.target.value, true); seeking = false; };
+setInterval(() => {
+  if (!ready || seeking) return;
+  const d = loaded ? player.getDuration() || 0 : 0, t = loaded ? player.getCurrentTime() || 0 : 0;
+  $('seek').max = Math.max(1, Math.floor(d)); $('seek').value = t;
+  $('cur').textContent = fmt(t); $('dur').textContent = fmt(d);
+}, 500);
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !e.target.closest('input,button')) { e.preventDefault(); toggle(); }
+});
+
+// iOS 不允許網頁調整音量，請用機身按鍵
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('volBox').hidden = true;
+
+modes(); render(); fetchTitles();
+if (location.protocol === 'file:') say('請從網站網址開啟。直接點 index.html 檔案時，YouTube 會拒絕播放。', true);
+const api = document.createElement('script');
+api.src = 'https://www.youtube.com/iframe_api';
+api.onerror = () => say('連不上 YouTube，請檢查網路或擋廣告外掛。', true);
+document.head.append(api);
+</script>
+</body>
+</html>
