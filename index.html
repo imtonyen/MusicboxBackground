@@ -18,7 +18,12 @@ button, input { font:inherit; color:inherit; }
 button { background:transparent; border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; white-space:nowrap; }
 button:hover { border-color:var(--accent); }
 button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
-#open { color:var(--accent); padding:8px 4px; white-space:nowrap; }
+.i { width:22px; height:22px; flex:none; display:block; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ctl button, #open { width:46px; height:46px; padding:0; display:flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:50%; color:var(--text); }
+.ctl button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
+.ctl button[aria-pressed=false] { color:var(--dim); }
+#open:hover { border-color:var(--accent); }
+.ctl #play { color:#221704; border-color:var(--accent); }
 .primary { background:var(--accent); border-color:var(--accent); color:#221704; font-weight:700; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 form { display:flex; gap:10px; }
@@ -49,10 +54,24 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
 #list .del:hover { color:var(--bad); }
 #empty { color:var(--dim); padding:20px 0; }
 #importBox { position:absolute; left:-9999px; width:200px; height:200px; }
-@media (max-width:760px) { .cols { grid-template-columns:minmax(0,1fr); } #list { max-height:none; } }
+@media (max-width:760px) { .cols { grid-template-columns:minmax(0,1fr); } #list { max-height:none; }
+  .ctl { gap:4px; } .ctl button, #open { width:min(46px, calc((100vw - 66px) / 7)); height:auto; aspect-ratio:1; } }
 </style>
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19 5v14L8 12z"/><path d="M5 5v14"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 5v14l11-7z"/><path d="M19 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4v16l13-8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4h4v16H6zM14 4h4v16h-4z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3M3 18h3c2 0 3.500-2 4.700-4.500M13.300 10.500C14.500 8 16 6 18 6h3M18 3l3 3-3 3M18 15l3 3-3 3"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 15l-3 3 3 3"/></symbol>
+  <symbol id="i-one" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 15l-3 3 3 3M11 10.500l1.500-1V15"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 9v6h4l5 4V5L7 9z"/><path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
+</svg>
 <main>
   <h1>音樂盒</h1>
   <form id="add">
@@ -66,14 +85,14 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
       <div id="title">尚未播放</div>
       <div class="time"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="播放進度"><span id="dur">0:00</span></div>
       <div class="ctl">
-        <button id="prev">上一首</button>
-        <button id="play" class="primary">播放</button>
-        <button id="next">下一首</button>
-        <button id="shuffle" aria-pressed="false">隨機</button>
-        <button id="repeat"></button>
-        <button id="awake" aria-pressed="false">螢幕不鎖定</button>
-        <a id="open" target="_blank" rel="noopener" hidden>用 YouTube 開啟</a>
-        <label id="volBox">音量<input id="vol" type="range" min="0" max="100"></label>
+        <button id="prev" aria-label="上一首" title="上一首"><svg class="i" aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <button id="play" class="primary" aria-label="播放" title="播放"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button id="next" aria-label="下一首" title="下一首"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <button id="shuffle" aria-pressed="false" aria-label="隨機播放" title="隨機播放"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+        <button id="repeat" aria-label="循環" title="循環"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></button>
+        <button id="awake" aria-pressed="false" aria-label="螢幕不鎖定" title="螢幕不鎖定"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg></button>
+        <a id="open" target="_blank" rel="noopener" aria-label="用 YouTube 開啟" title="用 YouTube 開啟" hidden><svg class="i" aria-hidden="true"><use href="#i-open"/></svg></a>
+        <label id="volBox"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input id="vol" aria-label="音量" type="range" min="0" max="100"></label>
       </div>
     </section>
     <section>
@@ -96,6 +115,10 @@ let player, ready = false, loaded = false, seeking = false, errors = 0, pending 
 const index = () => state.songs.findIndex(s => s.id === state.current);
 
 function say(text, bad = false) { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; }
+function icon(btn, name, label) {
+  btn.querySelector('use').setAttribute('href', '#i-' + name);
+  btn.title = label; btn.setAttribute('aria-label', label);
+}
 const fmt = t => {
   t = Math.floor(t || 0);
   const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0');
@@ -159,7 +182,8 @@ function render() {
     const img = new Image(); img.loading = 'lazy'; img.alt = ''; img.src = `https://i.ytimg.com/vi/${s.id}/mqdefault.jpg`;
     const t = document.createElement('span'); t.textContent = s.title || s.id;
     b.append(img, t); b.onclick = () => { errors = 0; playId(s.id); };
-    const d = document.createElement('button'); d.className = 'del'; d.textContent = '移除';
+    const d = document.createElement('button'); d.className = 'del'; d.innerHTML = '<svg class="i" aria-hidden="true"><use href="#i-x"/></svg>';
+    d.title = '移除'; d.setAttribute('aria-label', '移除 ' + (s.title || s.id));
     d.onclick = () => remove(s.id);
     li.append(b, d); return li;
   }));
@@ -270,7 +294,7 @@ function onState(e) {
   playing = e.data === 1 || e.data === 3;
   if (e.data === 2 && document.hidden && Date.now() - hiddenAt > 3000) resume = false;
   syncLock();
-  $('play').textContent = e.data === 1 || e.data === 3 ? '暫停' : '播放';
+  icon($('play'), playing ? 'pause' : 'play', playing ? '暫停' : '播放');
   if (e.data === 1) {
     errors = 0; loaded = true;
     if ($('msg').textContent === TAP) say('');
@@ -358,7 +382,8 @@ $('awake').hidden = !navigator.wakeLock;
 function modes() {
   $('awake').setAttribute('aria-pressed', state.awake);
   $('shuffle').setAttribute('aria-pressed', state.shuffle);
-  $('repeat').textContent = { all: '循環：全部', one: '循環：單曲', off: '循環：關' }[state.repeat];
+  icon($('repeat'), state.repeat === 'one' ? 'one' : 'repeat', { all: '循環：全部', one: '循環：單曲', off: '循環：關' }[state.repeat]);
+  $('repeat').setAttribute('aria-pressed', state.repeat !== 'off');
 }
 $('vol').value = state.volume;
 $('vol').oninput = e => { state.volume = +e.target.value; if (ready) { player.unMute(); player.setVolume(state.volume); } save(); };
