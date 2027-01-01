@@ -314,7 +314,7 @@ const Importer = {
     if (this.busy) return;
     const { video, list } = YouTubeUrl.parse(text);
     if (!video && !list) return UI.say('看不懂這個網址，請貼上 YouTube 影片或播放清單的連結。', true);
-    const idle = ![1, 3].includes(Player.state);
+    const idle = !Player.playing;
     let ids = video ? [video] : [], failed = false;
     if (list) {
       this.busy = true;
@@ -399,9 +399,11 @@ const Player = {
   ready: false,
   loaded: false,
   playing: false,
+  startedAt: 0,     // 要求播放的時間，真的開始播後歸零
   errors: 0,        // 連續失敗次數，避免整份清單都不能播時無限跳歌
   pending: null,    // 播放器準備好之前就要求播放的歌
-  blockTimer: null,
+  lastTime: 0,      // 用時間有沒有前進來判斷廣告是否在播
+  movedAt: 0,
   TAP: 'Safari 擋下了自動播放，請直接點一下影片畫面。',
   WHY: {
     100: '影片不存在或為私人影片',
@@ -437,11 +439,7 @@ const Player = {
     if (!this.ready) { this.pending = id; return; }
     this.loaded = true;
     this.yt.loadVideoById(id);
-    // Safari 可能擋下由程式觸發的播放，這時要使用者親自點影片
-    clearTimeout(this.blockTimer);
-    this.blockTimer = setTimeout(() => {
-      if (Store.data.current === id && [-1, 5].includes(this.state)) UI.say(this.TAP);
-    }, 3000);
+    this.startedAt = this.movedAt = Date.now();
   },
   choose(id) { this.errors = 0; this.play(id); },
   next(auto = false) {
@@ -458,11 +456,13 @@ const Player = {
   toggle() {
     if (!this.ready || !Playlist.songs.length) return;
     if (!this.loaded) return this.play(Store.data.current || Playlist.songs[0].id);
-    this.state === 1 ? this.yt.pauseVideo() : this.yt.playVideo();
+    this.playing ? this.yt.pauseVideo() : this.yt.playVideo();
   },
   stop() {
     if (this.ready) this.yt.stopVideo();
     this.loaded = false;
+    this.startedAt = 0;
+    this.setPlaying(false);
   },
   seek(t) { if (this.ready && this.loaded) this.yt.seekTo(t, true); },
   setVolume(v) {
@@ -477,12 +477,27 @@ const Player = {
     if (this.pending) this.play(this.pending, false);
     else if (Playlist.current) { this.yt.cueVideoById(Store.data.current); this.loaded = true; }
   },
-  onState(s) {
-    this.playing = s === 1 || s === 3;
-    AutoResume.onState(s);
+  setPlaying(on) {
+    this.playing = on;
     WakeLock.sync();
-    UI.showPlaying(this.playing);
+    UI.showPlaying(on);
+  },
+  // 播廣告時 YouTube 回報的狀態是 -1（未開始），只能看時間有沒有前進
+  tick() {
+    const t = this.time, now = Date.now();
+    if (t !== this.lastTime) { this.lastTime = t; if (t > 0) this.movedAt = now; }
+    if (![-1, 5].includes(this.state)) return;
+    const moving = t > 0 && now - this.movedAt < 2000;
+    if (moving) { this.startedAt = 0; UI.clearMessage(this.TAP); }
+    if (moving !== this.playing && (moving || now - this.movedAt >= 2000)) this.setPlaying(moving);
+    // Safari 可能擋下由程式觸發的播放，這時要使用者親自點影片
+    if (this.startedAt && now - this.startedAt > 4000) { this.startedAt = 0; UI.say(this.TAP); }
+  },
+  onState(s) {
+    AutoResume.onState(s);
+    if (s !== -1) this.setPlaying(s === 1 || s === 3);
     if (s === 1) {
+      this.startedAt = 0;
       this.errors = 0;
       this.loaded = true;
       UI.clearMessage(this.TAP);
@@ -531,7 +546,7 @@ const AutoResume = {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { this.hiddenAt = Date.now(); this.resume = Player.playing; }
       else {
-        if (this.resume && Player.loaded && Player.state === 2) Player.yt.playVideo();
+        if (this.resume && Player.loaded && ![1, 3].includes(Player.state)) Player.yt.playVideo();
         this.resume = false;
       }
       WakeLock.sync();
@@ -565,7 +580,7 @@ const UI = {
     document.addEventListener('keydown', e => {
       if (e.code === 'Space' && !e.target.closest('input,button,a')) { e.preventDefault(); Player.toggle(); }
     });
-    setInterval(() => this.showProgress(), 500);
+    setInterval(() => { Player.tick(); this.showProgress(); }, 500);
     this.showModes();
     this.renderRecent();
     this.renderList();
