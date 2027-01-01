@@ -8,10 +8,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<meta name="theme-color" content="#14201d">
+<meta name="theme-color" content="#f4f8f5">
 <meta name="apple-mobile-web-app-title" content="音樂盒">
 <style>
-:root { --bg:#14201d; --panel:#1c2c28; --line:#314741; --text:#edf3ef; --dim:#9db3ab; --accent:#f0b35a; --bad:#f08a78; }
+:root { color-scheme:light; --bg:#f4f8f5; --panel:#ffffff; --line:#c9d6cf; --text:#1b2a25; --dim:#566a62; --accent:#1b7a59; --bad:#b93a26; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Microsoft JhengHei UI","PingFang TC","Noto Sans TC",system-ui,sans-serif; }
@@ -27,8 +27,8 @@ button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
 .ctl button[aria-pressed=true] { color:var(--accent); border-color:var(--accent); }
 .ctl button[aria-pressed=false] { color:var(--dim); }
 #open:hover { border-color:var(--accent); }
-.ctl #play { color:#221704; border-color:var(--accent); }
-.primary { background:var(--accent); border-color:var(--accent); color:#221704; font-weight:700; }
+.ctl #play { color:#fff; border-color:var(--accent); }
+.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 form { display:flex; gap:10px; }
 form input { flex:1; min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; }
@@ -73,7 +73,7 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
 #recentList .i { width:16px; height:16px; }
 #importBox { position:absolute; left:-9999px; width:200px; height:200px; }
 @media (max-width:760px) { .cols { grid-template-columns:minmax(0,1fr); } #list { max-height:none; }
-  .ctl { gap:4px; } .ctl button, #open { width:min(46px, calc((100vw - 66px) / 7)); height:auto; aspect-ratio:1; } }
+  .ctl { gap:4px; } .ctl button, #open { width:min(46px, calc((100vw - 62px) / 6)); height:auto; aspect-ratio:1; } }
 </style>
 </head>
 <body>
@@ -100,7 +100,6 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
         <button id="next" aria-label="下一首" title="下一首"><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
         <button id="shuffle" aria-pressed="false" aria-label="隨機播放" title="隨機播放"><svg class="i" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
         <button id="repeat" aria-label="循環" title="循環"><svg class="i" aria-hidden="true"><use href="#i-repeat"/></svg></button>
-        <button id="awake" aria-pressed="false" aria-label="螢幕不鎖定" title="螢幕不鎖定"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg></button>
         <a id="open" target="_blank" rel="noopener" aria-label="用 YouTube 開啟" title="用 YouTube 開啟" hidden><svg class="i" aria-hidden="true"><use href="#i-open"/></svg></a>
         <label id="volBox"><svg class="i" aria-hidden="true"><use href="#i-vol"/></svg><input id="vol" aria-label="音量" type="range" min="0" max="100"></label>
       </div>
@@ -123,7 +122,6 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3M3 18h3c2 0 3.500-2 4.700-4.500M13.300 10.500C14.500 8 16 6 18 6h3M18 3l3 3-3 3M18 15l3 3-3 3"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 15l-3 3 3 3"/></symbol>
   <symbol id="i-one" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h13M17 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H4M7 15l-3 3 3 3M11 10.500l1.500-1V15"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M5 19l1.400-1.400M17.600 6.400L19 5"/></symbol>
   <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
@@ -141,7 +139,7 @@ input[type=range] { accent-color:var(--accent); flex:1; min-width:0; }
    Importer    讀取 YouTube 播放清單
    Recent      最近使用的播放清單
    Player      YouTube 播放器
-   WakeLock    播放時螢幕不鎖定
+   WakeLock    iPhone / iPad 播放時螢幕不鎖定
    AutoResume  回到網頁時接著播
    UI          畫面顯示與按鈕
    Pwa         安裝與離線開啟
@@ -153,10 +151,11 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 /* ---------- Store：設定與歌單的儲存 ---------- */
 const Store = {
   KEY: 'musicbox',
-  data: { awake: IOS, songs: [], recent: [], current: null, shuffle: false, repeat: 'all', volume: 70 },
+  data: { songs: [], recent: [], current: null, shuffle: false, repeat: 'all', volume: 70 },
 
   load() {
     try { Object.assign(this.data, JSON.parse(localStorage.getItem(this.KEY)) || {}); } catch {}
+    delete this.data.awake; // 舊版的開關，已移除
   },
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch {}
@@ -401,7 +400,8 @@ const Player = {
   yt: null,
   ready: false,
   loaded: false,
-  playing: false,
+  playing: false,   // 現在有沒有在播
+  wanted: false,    // 使用者想不想播
   startedAt: 0,     // 要求播放的時間，真的開始播後歸零
   errors: 0,        // 連續失敗次數，避免整份清單都不能播時無限跳歌
   pending: null,    // 播放器準備好之前就要求播放的歌
@@ -443,12 +443,14 @@ const Player = {
     this.loaded = true;
     this.yt.loadVideoById(id);
     this.startedAt = this.movedAt = Date.now();
+    this.wanted = true;
   },
   choose(id) { this.errors = 0; this.play(id); },
   next(auto = false) {
     if (!auto) this.errors = 0;
     const id = Playlist.nextId(auto);
     if (id) this.play(id);
+    else this.wanted = false;
   },
   prev() {
     this.errors = 0;
@@ -459,12 +461,15 @@ const Player = {
   toggle() {
     if (!this.ready || !Playlist.songs.length) return;
     if (!this.loaded) return this.play(Store.data.current || Playlist.songs[0].id);
-    this.playing ? this.yt.pauseVideo() : this.yt.playVideo();
+    this.wanted = !this.playing;
+    AutoResume.graceUntil = 0;
+    this.wanted ? this.yt.playVideo() : this.yt.pauseVideo();
   },
   stop() {
     if (this.ready) this.yt.stopVideo();
     this.loaded = false;
     this.startedAt = 0;
+    this.wanted = false;
     this.setPlaying(false);
   },
   seek(t) { if (this.ready && this.loaded) this.yt.seekTo(t, true); },
@@ -524,7 +529,7 @@ const WakeLock = {
   busy: false,
   supported: 'wakeLock' in navigator,
 
-  get wanted() { return Store.data.awake && Player.playing && !document.hidden; },
+  get wanted() { return IOS && Player.playing && !document.hidden; },
 
   async sync() {
     if (this.busy || !this.supported) return;
@@ -542,22 +547,40 @@ const WakeLock = {
 
 /* ---------- AutoResume：回到網頁時接著播 ---------- */
 const AutoResume = {
-  hiddenAt: 0,
   resume: false,
+  paused: false,    // 離開後已經暫停過一次
+  playedAt: 0,      // 離開後從何時開始有在播，0 表示還在緩衝
+  graceUntil: 0,    // 剛回來時，系統的暫停可能晚一點才到，這段時間內要再接著播
 
   init() {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { this.hiddenAt = Date.now(); this.resume = Player.playing; }
-      else {
-        if (this.resume && Player.loaded && ![1, 3].includes(Player.state)) Player.yt.playVideo();
-        this.resume = false;
-      }
+      document.hidden ? this.onLeave() : this.onReturn();
       WakeLock.sync();
     });
   },
-  // 剛離開就暫停是系統造成的；離開一陣子後才暫停是使用者自己按的，回來不接著播
+  onLeave() {
+    this.resume = Player.wanted;
+    this.paused = false;
+    this.playedAt = Player.state === 1 ? Date.now() : 0;
+  },
+  onReturn() {
+    if (this.resume && Player.loaded) {
+      this.graceUntil = this.paused ? 0 : Date.now() + 2000;
+      if (![1, 3].includes(Player.state)) Player.yt.playVideo();
+    }
+    this.resume = false;
+  },
   onState(s) {
-    if (s === 2 && document.hidden && Date.now() - this.hiddenAt > 3000) this.resume = false;
+    if (s === 1) { Player.wanted = true; if (document.hidden) this.playedAt = Date.now(); }
+    if (s !== 2 || Player.startedAt) return; // 換歌途中的暫停不算
+    if (!document.hidden) {
+      if (Date.now() < this.graceUntil) { this.graceUntil = 0; Player.yt.playVideo(); }
+      else Player.wanted = false;
+      return;
+    }
+    // 離開後第一次暫停通常是系統造成的；已經播了一陣子，或第二次暫停，才是使用者自己按的
+    if (this.paused || (this.playedAt && Date.now() - this.playedAt > 3000)) this.resume = Player.wanted = false;
+    this.paused = true;
   }
 };
 
@@ -573,8 +596,6 @@ const UI = {
     $('clear').onclick = () => { if (confirm('確定要清空播放清單嗎？')) Playlist.clear(); };
     $('shuffle').onclick = () => this.change('shuffle', !Store.data.shuffle);
     $('repeat').onclick = () => this.change('repeat', { all: 'one', one: 'off', off: 'all' }[Store.data.repeat]);
-    $('awake').onclick = () => { this.change('awake', !Store.data.awake); WakeLock.sync(); };
-    $('awake').hidden = !WakeLock.supported;
     $('volBox').hidden = IOS; // iOS 不允許網頁調整音量，請用機身按鍵
     $('vol').value = Store.data.volume;
     $('vol').oninput = e => Player.setVolume(+e.target.value);
@@ -605,9 +626,8 @@ const UI = {
 
   showPlaying(on) { this.icon($('play'), on ? 'pause' : 'play', on ? '暫停' : '播放'); },
   showModes() {
-    const { shuffle, repeat, awake } = Store.data;
+    const { shuffle, repeat } = Store.data;
     $('shuffle').setAttribute('aria-pressed', shuffle);
-    $('awake').setAttribute('aria-pressed', awake);
     $('repeat').setAttribute('aria-pressed', repeat !== 'off');
     this.icon($('repeat'), repeat === 'one' ? 'one' : 'repeat', { all: '循環：全部', one: '循環：單曲', off: '循環：關' }[repeat]);
   },
